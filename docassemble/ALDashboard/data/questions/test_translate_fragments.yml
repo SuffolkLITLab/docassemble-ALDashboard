@@ -1,4 +1,9 @@
 ---
+metadata:
+  required privileges:
+    - developer
+    - admin
+---
 mandatory: True
 code: |
   intro_screen

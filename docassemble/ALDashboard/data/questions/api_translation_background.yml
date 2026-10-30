@@ -2,6 +2,11 @@
 modules:
   - .translation
 ---
+metadata:
+  required privileges:
+    - developer
+    - admin
+---
 event: api_translation_background
 code: |
   import base64

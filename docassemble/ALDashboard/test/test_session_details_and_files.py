@@ -22,6 +22,9 @@ class _HelperModule:
     def __setattr__(self, name, value):
         self._namespace[name] = value
 
+    def __delattr__(self, name):
+        self._namespace[name] = None
+
 
 def _load_session_detail_helpers():
     source = (PACKAGE_ROOT / "aldashboard.py").read_text(encoding="utf-8")
@@ -93,6 +96,7 @@ def _load_session_detail_helpers():
 
 
 aldashboard = _load_session_detail_helpers()
+can_access_user_sessions = aldashboard.can_access_user_sessions
 get_session_details = aldashboard.get_session_details
 get_upload_details = aldashboard.get_upload_details
 get_permitted_upload_details = aldashboard.get_permitted_upload_details
@@ -598,6 +602,7 @@ def test_get_allowed_interview_filenames_is_none_for_privileged_users(monkeypatc
 def test_get_allowed_interview_filenames_uses_interview_viewers_config(monkeypatch):
     monkeypatch.setattr(aldashboard, "user_has_privilege", lambda privileges: False)
     monkeypatch.setattr(aldashboard, "user_privileges", lambda: ["user", "advocate"])
+    monkeypatch.setattr(aldashboard, "user_logged_in", lambda: True)
     monkeypatch.setattr(
         aldashboard,
         "get_config",
@@ -615,6 +620,7 @@ def test_get_allowed_interview_filenames_uses_interview_viewers_config(monkeypat
 
 
 def test_get_permitted_session_details_enforces_the_allow_list(monkeypatch):
+    monkeypatch.setattr(aldashboard, "user_logged_in", lambda: False)
     monkeypatch.setattr(
         aldashboard,
         "get_session_details",

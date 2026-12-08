@@ -14,6 +14,7 @@ from types import ModuleType, SimpleNamespace
 import pytest
 from flask import Flask, jsonify, request, session
 from flask_login import LoginManager, UserMixin, current_user, login_user
+from ruamel.yaml import YAML
 
 PACKAGE = Path(__file__).resolve().parents[1]
 PREFIX = "da:session:uid:"
@@ -432,15 +433,13 @@ def test_activity_json_does_not_report_redis_outage_as_idle(dashboard, activity_
 
 
 def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
-    import yaml
-
     try:
-        from docassemble_mako.template import Template
+        from docassemble_mako.template import Template  # type: ignore[import-untyped, import-not-found]
     except ModuleNotFoundError:
         from docassemble.base.mako.template import Template
 
     source = (PACKAGE / "data/questions/menu.yml").read_text(encoding="utf-8")
-    screens = list(yaml.safe_load_all(source))
+    screens = list(YAML(typ="safe").load_all(source))
     # The page itself is limited to admin and developer, so the historical
     # counts block needs no guard of its own.
     assert set(screens[0]["metadata"]["required privileges"]) == {"admin", "developer"}
@@ -499,11 +498,11 @@ def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
 
 
 def test_answer_files_does_not_duplicate_dashboard_activity():
-    import yaml
-
     source = (PACKAGE / "data/questions/list_sessions.yml").read_text(encoding="utf-8")
     screen = next(
-        doc for doc in yaml.safe_load_all(source) if doc.get("id") == "select interview"
+        doc
+        for doc in YAML(typ="safe").load_all(source)
+        if doc.get("id") == "select interview"
     )
     assert "Live interviews" not in screen.get("under", "")
     assert "Recent Interview Starts" not in screen.get("under", "")

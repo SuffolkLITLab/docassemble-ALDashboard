@@ -10,6 +10,7 @@ const labelerFiles = [
   'docassemble/ALDashboard/data/static/pdf_page_assembly.js',
   'docassemble/ALDashboard/data/static/pdf_accessibility_workshop.js',
   'docassemble/ALDashboard/data/static/interview_linter.js',
+  'docassemble/ALDashboard/data/static/live_presence.js',
   '.github/scripts/labeler_a11y.js',
 ];
 

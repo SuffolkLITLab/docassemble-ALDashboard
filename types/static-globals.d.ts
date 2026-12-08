@@ -7,6 +7,9 @@ interface Window {
   DocxLabelerPreviewUtils?: any;
   PDFLib?: any;
   JSZip?: any;
+  daObserverMode?: boolean;
+  daPathRoot?: string;
+  jQuery?: (document: Document) => { on(event: string, handler: () => void): void };
 }
 
 declare const mammoth: Record<string, any>;

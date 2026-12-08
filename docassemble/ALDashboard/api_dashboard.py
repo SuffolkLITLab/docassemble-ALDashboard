@@ -11,6 +11,9 @@ from urllib.parse import quote
 
 from flask import Response, jsonify, request
 from flask_cors import cross_origin
+from flask_login import current_user
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 
 from docassemble.base.config import daconfig, in_celery
 from docassemble.base.util import log
@@ -18,7 +21,7 @@ from docassemble.base.util import log
 try:
     from docassemble.webapp.flask_app import flaskapp as app
     from docassemble.webapp.extensions import csrf
-    from docassemble.webapp.api.helpers import api_verify
+    from docassemble.webapp.api.helpers import api_verify, get_api_info, get_api_key
     from docassemble.webapp.utils.helpers import jsonify_with_status
     from docassemble.webapp.interview.helpers import save_user_dict
 except ModuleNotFoundError as err:
@@ -37,6 +40,8 @@ except ModuleNotFoundError as err:
     from docassemble.webapp.app_object import app, csrf
     from docassemble.webapp.server import (
         api_verify,
+        get_api_info,
+        get_api_key,
         jsonify_with_status,
         save_user_dict,
     )
@@ -155,6 +160,55 @@ def _auth_fail(request_id: str):
         },
         403,
     )
+
+
+def _activity_response(status: int = 200):
+    payload: dict[str, Any] = {"error": "Live interview presence is unavailable."}
+    if status == 403:
+        payload = {"error": "Access denied."}
+    elif status == 200:
+        from .aldashboard import live_presence
+
+        sessions = live_presence()
+        if sessions is None:
+            status = 503
+        else:
+            payload = {"count": len(sessions), "sessions": sessions}
+    response = jsonify(payload)
+    response.headers["Cache-Control"] = "no-store"
+    return response, status
+
+
+@app.route("/al/activity.json", methods=["GET"])
+@csrf.exempt
+def api_activity_json():
+    """Return a fresh deployment-check snapshot for an unrestricted admin key."""
+    # Core only suppresses Flask session writes for endpoints named api_*.
+    try:
+        if not api_verify() or not current_user.has_role_or_permission("admin"):
+            return _activity_response(403)
+        # Some docassemble releases store scopes as permissions but only check
+        # limits in api_verify(). Check the verified user's exact key record.
+        api_key = get_api_key()
+        info = get_api_info(current_user.id, api_key=api_key) if api_key else None
+    except (RedisError, SQLAlchemyError) as exc:
+        log(
+            f"ALDashboard: live presence authentication unavailable ({type(exc).__name__})"
+        )
+        return _activity_response(503)
+    if not isinstance(info, dict) or info.get("permissions") or info.get("limits"):
+        return _activity_response(403)
+    return _activity_response()
+
+
+@app.route("/al/browser/activity.json", methods=["GET"])
+def api_browser_activity_json():
+    """Serve the interview's empty panel using only a browser login, not API keys."""
+    if not current_user.is_authenticated or not current_user.has_role_or_permission(
+        "admin"
+    ):
+        return _activity_response(403)
+    return _activity_response()
 
 
 def _request_payload_without_files() -> Dict[str, Any]:

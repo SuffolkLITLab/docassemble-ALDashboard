@@ -28,3 +28,6 @@ jobs:
 
       - name: Run JavaScript checks
         run: npm run check
+
+      - name: Test live interview presence panel
+        run: npm run test:live-presence

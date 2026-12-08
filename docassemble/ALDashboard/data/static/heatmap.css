@@ -1,3 +1,15 @@
+.recent-starts .table {
+  table-layout: fixed;
+  width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.recent-starts .heatmap-interview {
+  --bs-table-bg: var(--bs-tertiary-bg, #f8f9fa);
+  font-size: 1rem;
+}
+
 .heat-cell {
   transition: background-color 0.2s ease, color 0.2s ease;
   padding: 0.25rem 0.5rem;

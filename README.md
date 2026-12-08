@@ -99,6 +99,41 @@ If you want the ALDashboard to be a dropdown option for admins and developers, a
           - admin
           - developer
 
+## Check for open interviews before deploying
+
+The main dashboard shows administrators **Live interviews** below the buttons.
+Select **Refresh** for a new snapshot or expand **Session details** to see one
+row per interview session with a browser check-in in roughly the last minute,
+excluding ALDashboard itself. **Last saved (UTC)** comes from persisted session
+state, not from the check-in, and can also reflect saves other than answering a
+question. The **Recent Interview Starts** heatmap below **Live interviews**
+counts starts, not open sessions. Select an interview in the heatmap to browse
+its saved sessions. Each interview name spans the table, with all six time
+windows and the user count directly beneath it.
+
+A check-in means a browser tab is open, not that someone is typing. Background
+tabs can miss the check-in window, and interviews can disable check-ins. After
+an outage, some tabs may not check in again until reloaded. A zero count is not
+proof that no one will be interrupted; don't use it as the sole deploy check.
+
+Deployment scripts can request the same snapshot with an **unrestricted admin
+API key**:
+
+```sh
+curl --fail --silent --show-error --max-time 15 \
+  -H "X-API-Key: $DOCASSEMBLE_API_KEY" \
+  https://YOURSERVER/al/activity.json
+```
+
+On HTTP 200, the response is `{"count": 0, "sessions": []}` when no recent
+check-ins were detected. Nonempty `sessions` contain `filename`, `title` (the
+filename if the browser title is missing), `steps` (an integer or `null`), and
+`last_saved` (an ISO 8601 UTC timestamp or `null`). Access denied returns HTTP
+403. An unavailable snapshot returns HTTP 503 without a count. This includes an
+empty scan when the default check-in interval is disabled or at least 60 seconds;
+check-ins detected from interviews that override the default still appear. Treat
+any non-2xx response or timeout as unknown, not idle.
+
 ## ALDashboard API
 
 When installed on a docassemble server, ALDashboard exposes a Flask API at:

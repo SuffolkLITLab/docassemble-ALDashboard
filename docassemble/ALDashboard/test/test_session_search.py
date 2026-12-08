@@ -28,6 +28,9 @@ class _HelperModule:
     def __setattr__(self, name, value):
         self._namespace[name] = value
 
+    def __delattr__(self, name):
+        self._namespace[name] = None
+
 
 def _load_session_search_helpers():
     source = (PACKAGE_ROOT / "aldashboard.py").read_text(encoding="utf-8")

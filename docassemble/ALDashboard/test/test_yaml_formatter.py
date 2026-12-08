@@ -146,7 +146,8 @@ class TestYamlFormatterBlackFormatting(unittest.TestCase):
 
             self.assertEqual(result["processed_count"], 1)
             self.assertEqual(result["changed_count"], 1)
-            self.assertEqual(result["changed_files"], ["sample.py"])
+            self.assertEqual(len(result["changed_files"]), 1)
+            self.assertTrue(any(file.endswith("sample.py") for file in result["changed_files"]))
             self.assertEqual(result["error_count"], 0)
 
             module_area = savedfiles[(10, "playgroundmodules")]

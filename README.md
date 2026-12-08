@@ -102,22 +102,23 @@ If you want the ALDashboard to be a dropdown option for admins and developers, a
 ## Check for open interviews before deploying
 
 The main dashboard shows administrators **Live interviews** below the buttons.
-Select **Refresh** for a new snapshot or expand **Session details** to see one
-row per interview session with a browser check-in in roughly the last minute,
-excluding ALDashboard itself. **Last saved (UTC)** comes from persisted session
-state, not from the check-in, and can also reflect saves other than answering a
-question. The **Recent Interview Starts** heatmap below **Live interviews**
-counts starts, not open sessions. Select an interview in the heatmap to browse
-its saved sessions. Each interview name spans the table, with all six time
-windows and the user count directly beneath it.
+Select **Refresh** to check for a newer snapshot. The dashboard reuses a shared
+snapshot for 30 seconds and shows when it was collected. Expand **Session
+details** to see one row per interview session with a browser check-in in roughly
+the minute before collection, excluding ALDashboard itself. **Last saved (UTC)**
+comes from persisted session state, not from the check-in, and can also reflect
+saves other than answering a question. The **Recent Interview Starts** heatmap
+below **Live interviews** counts starts, not open sessions. Select an interview
+in the heatmap to browse its saved sessions. Each interview name spans the
+table, with all six time windows and the user count directly beneath it.
 
 A check-in means a browser tab is open, not that someone is typing. Background
 tabs can miss the check-in window, and interviews can disable check-ins. After
 an outage, some tabs may not check in again until reloaded. A zero count is not
 proof that no one will be interrupted; don't use it as the sole deploy check.
 
-Deployment scripts can request the same snapshot with an **unrestricted admin
-API key**:
+Deployment scripts can request a fresh, uncached snapshot with an **unrestricted
+admin API key**:
 
 ```sh
 curl --fail --silent --show-error --max-time 15 \

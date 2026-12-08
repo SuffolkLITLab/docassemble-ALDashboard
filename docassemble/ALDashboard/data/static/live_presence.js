@@ -50,12 +50,20 @@
           cache: "no-store",
         });
         if (!response.ok) throw new Error("Presence request failed");
-        const { sessions } = await response.json();
+        const { sessions, snapshot_at, snapshot_age_seconds } =
+          await response.json();
         const count = sessions.length;
         for (const entry of sessions) appendSessionRow(body, entry);
-        status.textContent = count
+        const summary = count
           ? `${count} ${count === 1 ? "session" : "sessions"} checked in recently.`
           : "No recent browser check-ins detected.";
+        const collected = new Date(snapshot_at * 1000)
+          .toISOString()
+          .slice(11, 19);
+        const age = snapshot_age_seconds;
+        status.textContent =
+          `${summary} Snapshot taken at ${collected} UTC ` +
+          `(${age} ${age === 1 ? "second" : "seconds"} old when loaded).`;
         details.hidden = count === 0;
       } catch {
         status.textContent =

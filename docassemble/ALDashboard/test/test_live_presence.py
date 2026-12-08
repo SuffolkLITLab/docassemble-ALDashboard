@@ -2,6 +2,7 @@
 """Presence and its deployment endpoint without a running docassemble webapp."""
 
 import ast
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from itertools import islice
 import json
@@ -28,9 +29,34 @@ class PresenceRedis:
         self.keys = keys
         self.html = html or {}
         self.expired = set(expired)
+        self.now = 1_800_000_000
+        self.scan_count = 0
+        self.cache = {}
+        self.locked = False
+
+    def get(self, key):
+        entry = self.cache.get(key)
+        return entry[0] if entry and self.now < entry[1] else None
+
+    def set(self, key, value, *, ex, nx):
+        assert self.locked and nx
+        if self.get(key) is None:
+            self.cache[key] = (value, self.now + ex)
+
+    @contextmanager
+    def lock(self, key, *, timeout, blocking_timeout):
+        assert key.endswith(":lock") and 0 < blocking_timeout < timeout
+        if self.locked:
+            raise RedisError("another worker is scanning")
+        self.locked = True
+        try:
+            yield
+        finally:
+            self.locked = False
 
     def scan_iter(self, match, **kwargs):
         assert match == PREFIX + "*"
+        self.scan_count += 1
         yield from self.keys
 
     def pipeline(self, transaction):
@@ -85,10 +111,14 @@ def dashboard():
         json=json,
         timezone=timezone,
         Any=object,
+        time=SimpleNamespace(time=lambda: module._presence_redis.now),
+        _PRESENCE_SNAPSHOT_KEY="da:aldashboard:live-presence:v1",
+        _PRESENCE_SNAPSHOT_TTL=30,
         get_config=lambda key, default: default,
         log=lambda message: None,
     )
-    load_function("aldashboard.py", "live_presence", module.__dict__)
+    for name in ("live_presence", "browser_presence_snapshot"):
+        load_function("aldashboard.py", name, module.__dict__)
     return module
 
 
@@ -248,6 +278,7 @@ def activity_client(dashboard, monkeypatch):
         "RedisError": RedisError,
         "SQLAlchemyError": dashboard.SQLAlchemyError,
         "log": dashboard.log,
+        "time": dashboard.time,
         "Any": object,
     }
     for name in (
@@ -346,8 +377,44 @@ def test_browser_activity_requires_admin_login_not_an_api_key(activity_client):
     assert activity_client.get("/al/activity.json").status_code == 403
     response = activity_client.get("/al/browser/activity.json")
     assert response.status_code == 200
-    assert response.json == {"count": 0, "sessions": []}
+    assert response.json == {
+        "count": 0,
+        "sessions": [],
+        "snapshot_at": 1_800_000_000,
+        "snapshot_age_seconds": 0,
+    }
     assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_browser_reuses_snapshot_until_expiry_but_deploy_check_scans(
+    dashboard, activity_client
+):
+    backend = dashboard._presence_redis
+    url = "/al/browser/activity.json"
+    activity_client.get("/test-login/admin")
+    first = activity_client.get(url).json
+    assert backend.scan_count == 1
+
+    backend.now += 29
+    assert activity_client.get(url).json == dict(first, snapshot_age_seconds=29)
+    assert backend.scan_count == 1
+    deploy = activity_client.get("/al/activity.json", headers={"X-API-Key": "admin"})
+    assert deploy.json == {"count": 0, "sessions": []}
+    assert backend.scan_count == 2
+
+    backend.now += 1
+    assert activity_client.get(url).json == dict(first, snapshot_at=backend.now)
+    assert backend.scan_count == 3
+
+
+def test_browser_does_not_scan_during_another_workers_refresh(dashboard, activity_client):
+    backend = dashboard._presence_redis
+    backend.locked = True
+    activity_client.get("/test-login/admin")
+    response = activity_client.get("/al/browser/activity.json")
+    assert response.status_code == 503
+    assert "count" not in response.json
+    assert backend.scan_count == 0
 
 
 def test_activity_json_does_not_report_redis_outage_as_idle(dashboard, activity_client):

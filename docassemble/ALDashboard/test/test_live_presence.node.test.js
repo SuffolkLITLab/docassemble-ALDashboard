@@ -103,6 +103,8 @@ test("loads live rows by a same-origin request and displays titles as text", asy
   const { handlers, requests, rows, status, details, refresh } = setup({
     ok: true,
     json: async () => ({
+      snapshot_at: 60,
+      snapshot_age_seconds: 17,
       sessions: [
         {
           title,
@@ -125,27 +127,54 @@ test("loads live rows by a same-origin request and displays titles as text", asy
   assert.equal(details.hidden, false);
   assert.equal(details.open, false);
   assert.equal(refresh.hidden, false);
-  assert.match(status.textContent, /1 session checked in recently/);
+  assert.equal(
+    status.textContent,
+    "1 session checked in recently. Snapshot taken at 00:01:00 UTC (17 seconds old when loaded).",
+  );
 });
 
 test("a deferred asset waits for docassemble's mount path", async () => {
   const { handlers, requests, status, window } = setup(
-    { ok: true, json: async () => ({ sessions: [] }) },
+    {
+      ok: true,
+      json: async () => ({
+        sessions: [],
+        snapshot_at: 120,
+        snapshot_age_seconds: 1,
+      }),
+    },
     { deferred: true },
   );
   assert.equal(requests.length, 0);
   window.daPathRoot = "/docassemble/";
   await handlers.daPageLoad();
   assert.equal(requests[0].url, "/docassemble/al/browser/activity.json");
-  assert.match(status.textContent, /No recent browser check-ins/);
+  assert.match(
+    status.textContent,
+    /No recent browser check-ins.*1 second old when loaded/,
+  );
 });
 
 test("refresh replaces the snapshot and discards old details on failure", async () => {
   const first = { title: "Intake", filename: "intake.yml", steps: 3 };
   const second = { title: "Benefits", filename: "benefits.yml", steps: 4 };
   const responses = [
-    { ok: true, json: async () => ({ sessions: [first] }) },
-    { ok: true, json: async () => ({ sessions: [first, second] }) },
+    {
+      ok: true,
+      json: async () => ({
+        sessions: [first],
+        snapshot_at: 120,
+        snapshot_age_seconds: 21,
+      }),
+    },
+    {
+      ok: true,
+      json: async () => ({
+        sessions: [first, second],
+        snapshot_at: 150,
+        snapshot_age_seconds: 0,
+      }),
+    },
     { ok: false },
   ];
   const { handlers, requests, rows, status, details, refresh } = setup(() =>
@@ -157,7 +186,10 @@ test("refresh replaces the snapshot and discards old details on failure", async 
   assert.equal(requests.length, 2);
   assert.equal(details.open, true);
   assert.equal(rows.length, 2);
-  assert.match(status.textContent, /2 sessions checked in recently/);
+  assert.match(
+    status.textContent,
+    /2 sessions checked in recently.*00:02:30 UTC.*0 seconds old/,
+  );
 
   await refresh.click();
   assert.equal(requests.length, 3);

@@ -162,18 +162,28 @@ def _auth_fail(request_id: str):
     )
 
 
-def _activity_response(status: int = 200):
+def _activity_response(status: int = 200, *, browser: bool = False):
     payload: dict[str, Any] = {"error": "Live interview presence is unavailable."}
     if status == 403:
         payload = {"error": "Access denied."}
     elif status == 200:
-        from .aldashboard import live_presence
+        if browser:
+            from .aldashboard import browser_presence_snapshot
 
-        sessions = live_presence()
-        if sessions is None:
+            snapshot = browser_presence_snapshot()
+        else:
+            from .aldashboard import live_presence
+
+            sessions = live_presence()
+            snapshot = {"sessions": sessions} if sessions is not None else None
+        if snapshot is None:
             status = 503
         else:
-            payload = {"count": len(sessions), "sessions": sessions}
+            payload = {**snapshot, "count": len(snapshot["sessions"])}
+            if browser:
+                payload["snapshot_age_seconds"] = max(
+                    0, int(time.time()) - snapshot["snapshot_at"]
+                )
     response = jsonify(payload)
     response.headers["Cache-Control"] = "no-store"
     return response, status
@@ -208,7 +218,7 @@ def api_browser_activity_json():
         "admin"
     ):
         return _activity_response(403)
-    return _activity_response()
+    return _activity_response(browser=True)
 
 
 def _request_payload_without_files() -> Dict[str, Any]:

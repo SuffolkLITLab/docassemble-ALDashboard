@@ -6,6 +6,7 @@ import ast
 import requests
 import calendar
 import json
+import time
 from importlib.metadata import distributions
 from itertools import islice
 from docassemble.webapp.daredis import r
@@ -2589,6 +2590,8 @@ def get_recent_interview_start_rows() -> list[dict] | None:
 
 # Keep core's Redis host, database, credentials and TLS settings, but don't
 # change the pool shared by docassemble's other request handlers.
+_PRESENCE_SNAPSHOT_KEY = "da:aldashboard:live-presence:v1"
+_PRESENCE_SNAPSHOT_TTL = 30
 _presence_redis = Redis(
     connection_pool=ConnectionPool(
         connection_class=r.connection_pool.connection_class,
@@ -2699,6 +2702,37 @@ def live_presence() -> list[dict[str, Any]] | None:
         row["title"] = row["title"] or row["filename"]
         rows.append(row)
     return rows
+
+
+def browser_presence_snapshot() -> dict[str, Any] | None:
+    """Reuse a complete dashboard snapshot across web workers for 30 seconds."""
+    try:
+        cached = _presence_redis.get(_PRESENCE_SNAPSHOT_KEY)
+        if cached is not None:
+            return json.loads(cached)
+
+        # Serialize cache misses across workers. Don't queue a dashboard
+        # request indefinitely behind a slow scan.
+        with _presence_redis.lock(
+            _PRESENCE_SNAPSHOT_KEY + ":lock", timeout=60, blocking_timeout=1
+        ):
+            cached = _presence_redis.get(_PRESENCE_SNAPSHOT_KEY)
+            if cached is not None:
+                return json.loads(cached)
+            sessions = live_presence()
+            if sessions is None:
+                return None
+            snapshot = {"snapshot_at": int(time.time()), "sessions": sessions}
+            _presence_redis.set(
+                _PRESENCE_SNAPSHOT_KEY,
+                json.dumps(snapshot),
+                ex=_PRESENCE_SNAPSHOT_TTL,
+                nx=True,
+            )
+            return snapshot
+    except (RedisError, ValueError) as exc:
+        log(f"ALDashboard: browser presence snapshot unavailable ({type(exc).__name__})")
+        return None
 
 
 def compute_heatmap_styles(rows, windows: Optional[tuple] = None):

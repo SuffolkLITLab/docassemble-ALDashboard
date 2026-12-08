@@ -2516,23 +2516,29 @@ def dashboard_session_activity(
     exclude_prefixes = tuple(excl for excl in exclude_set if excl.endswith(":"))
     exclude_exact = {excl for excl in exclude_set if not excl.endswith(":")}
 
-    # userdict has no index on modtime, so only look at sessions that show up in the newest rows
-    # Run the query once for the largest window and split the results into the smaller windows
+    # There is no index on modtime. Use the primary key to bound the candidate
+    # scan, then use the (key, filename) index to check each candidate's full
+    # history. Query the largest window once and split the results below.
     query = text("""
-SELECT sub.key, sub.filename, sub.starttime, userdictkeys.user_id
+SELECT candidate.key, candidate.filename, history.starttime, userdictkeys.user_id
 FROM (
-    SELECT key, filename, MIN(modtime) AS starttime
+    SELECT DISTINCT key, filename
+    FROM (
+        SELECT key, filename, modtime
+        FROM userdict
+        ORDER BY indexno DESC
+        LIMIT 25000
+    ) recent
+    WHERE modtime >= :cutoff
+) candidate
+CROSS JOIN LATERAL (
+    SELECT MIN(modtime) AS starttime
     FROM userdict
-    WHERE key IN (
-        SELECT key FROM (
-            SELECT key, modtime FROM userdict ORDER BY indexno DESC LIMIT 25000
-        ) recent
-        WHERE modtime >= :cutoff
-    )
-    GROUP BY key, filename
-) sub
-LEFT JOIN userdictkeys ON userdictkeys.key = sub.key
-WHERE sub.starttime >= :cutoff
+    WHERE userdict.key = candidate.key AND userdict.filename = candidate.filename
+) history
+LEFT JOIN userdictkeys
+    ON userdictkeys.key = candidate.key AND userdictkeys.filename = candidate.filename
+WHERE history.starttime >= :cutoff
     """)
     now = datetime.utcnow()
     largest = max((int(m) for m in minutes_list), default=0)

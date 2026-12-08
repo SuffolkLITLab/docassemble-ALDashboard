@@ -57,7 +57,6 @@ Subquestion: |
   </section>
   % endif
 
-  % if user_has_privilege(['admin', 'developer']):
   <%
   from html import escape
 
@@ -65,7 +64,7 @@ Subquestion: |
   windows = (1, 5, 10, 30, 60, 120)
   %>
   <section class="recent-starts border rounded p-3 my-3" aria-labelledby="al-recent-starts-title">
-    <h2 id="al-recent-starts-title" class="h4 mb-1">Recent Interview Starts</h2>
+    <h2 id="al-recent-starts-title" class="h4 mb-1">Recent interview starts</h2>
     % if starts is None:
     <p class="mb-0">Recent interview starts are unavailable.</p>
     % elif not starts:
@@ -98,7 +97,6 @@ Subquestion: |
     </table>
     % endif
   </section>
-  % endif
 event: dashboard
 ---
 variable name: dashboard_buttons

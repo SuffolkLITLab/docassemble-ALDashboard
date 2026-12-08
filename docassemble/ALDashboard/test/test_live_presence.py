@@ -373,9 +373,11 @@ def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
         from docassemble.base.mako.template import Template
 
     source = (PACKAGE / "data/questions/menu.yml").read_text(encoding="utf-8")
-    screen = next(
-        doc for doc in yaml.safe_load_all(source) if doc.get("id") == "dashboard menu"
-    )
+    screens = list(yaml.safe_load_all(source))
+    # The page itself is limited to admin and developer, so the historical
+    # counts block needs no guard of its own.
+    assert set(screens[0]["metadata"]["required privileges"]) == {"admin", "developer"}
+    screen = next(doc for doc in screens if doc.get("id") == "dashboard menu")
     template = Template(screen["Subquestion"], strict_undefined=True)
 
     links = []
@@ -398,7 +400,6 @@ def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
     developer = render("developer", [])
     assert "Live interviews" not in developer
     assert "No sessions started in the last 120 minutes" in developer
-    assert "Recent Interview Starts" not in render("user", [])
     assert "Recent interview starts are unavailable" in render("admin", None)
 
     row = {"filename": FILENAME, "title": "Test <Intake> [Example]", "users": 3}
@@ -406,7 +407,7 @@ def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
     page = render("admin", [row])
     assert "Loading live interview presence" in page
     assert page.index("dashboard tools") < page.index("Live interviews")
-    assert page.index("Live interviews") < page.index("Recent Interview Starts")
+    assert page.index("Live interviews") < page.index("Recent interview starts")
     assert 'type="button"' in page and "Refresh" in page
     assert "<details" in page and "<tbody></tbody>" in page
     assert "Test &lt;Intake&gt; &#91;Example&#93;" in page

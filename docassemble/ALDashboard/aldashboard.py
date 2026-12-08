@@ -2621,10 +2621,10 @@ def live_presence() -> list[dict[str, Any]] | None:
                 )
                 if not match:
                     continue
-                uid, filename = match.groups()
+                session_id, filename = match.groups()
                 if filename.startswith("docassemble.ALDashboard:"):
                     continue
-                records.append((key, uid, filename))
+                records.append((key, session_id, filename))
                 html_keys.append("da:html:" + key[len("da:session:") :])
             if not records:
                 continue
@@ -2633,11 +2633,13 @@ def live_presence() -> list[dict[str, Any]] | None:
                 for key, _, _ in records:
                     pipe.exists(key)
                 metadata, *present = pipe.execute()
-            for (_, uid, filename), raw_html, exists in zip(records, metadata, present):
+            for (_, session_id, filename), raw_html, exists in zip(
+                records, metadata, present
+            ):
                 if not exists:  # The check-in key may have expired since SCAN.
                     continue
                 row = sessions.setdefault(
-                    (uid, filename),
+                    (session_id, filename),
                     {
                         "filename": filename,
                         "title": None,
@@ -2676,11 +2678,11 @@ def live_presence() -> list[dict[str, Any]] | None:
                         .where(tuple_(UserDict.key, UserDict.filename).in_(pair_batch))
                         .group_by(UserDict.key, UserDict.filename)
                     )
-                    for uid, filename, modtime in session.execute(query):
+                    for session_id, filename, modtime in session.execute(query):
                         if modtime is not None:
-                            sessions[uid, filename]["last_saved"] = modtime.replace(
-                                tzinfo=timezone.utc
-                            ).isoformat()
+                            sessions[session_id, filename]["last_saved"] = (
+                                modtime.replace(tzinfo=timezone.utc).isoformat()
+                            )
     except (RedisError, SQLAlchemyError) as exc:
         log(f"ALDashboard: live interview presence unavailable ({type(exc).__name__})")
         return None

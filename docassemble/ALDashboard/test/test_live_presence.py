@@ -297,7 +297,7 @@ def test_activity_json_returns_count_and_session_details(
     dashboard._presence_redis = PresenceRedis(
         keys=[f"{PREFIX}single:i:{FILENAME}:userid:t8".encode()]
     )
-    response = activity_client.get("/al/activity.json", headers={"X-API-Key": "admin"})
+    response = activity_client.get("/al/activity", headers={"X-API-Key": "admin"})
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-store"
     assert response.json == {
@@ -313,12 +313,12 @@ def test_activity_json_distinguishes_empty_from_unreliable_checkins(
     dashboard, activity_client, interval
 ):
     headers = {"X-API-Key": "admin"}
-    empty = activity_client.get("/al/activity.json", headers=headers)
+    empty = activity_client.get("/al/activity", headers=headers)
     assert empty.status_code == 200
     assert empty.json == {"count": 0, "sessions": []}
 
     dashboard.get_config = lambda key, default: str(interval)
-    unreliable = activity_client.get("/al/activity.json", headers=headers)
+    unreliable = activity_client.get("/al/activity", headers=headers)
     assert unreliable.status_code == 503
     assert "count" not in unreliable.json
 
@@ -339,7 +339,7 @@ def test_presence_reports_detected_sessions_despite_unreliable_default(
 )
 def test_activity_json_requires_unrestricted_admin_api_key(activity_client, key):
     headers = {"X-API-Key": key} if key else {}
-    response = activity_client.get("/al/activity.json", headers=headers)
+    response = activity_client.get("/al/activity", headers=headers)
     assert response.status_code == 403
     assert "sessions" not in response.json
 
@@ -351,13 +351,13 @@ def test_api_key_requests_do_not_create_or_replace_browser_login(
     activity_client, key, status
 ):
     headers = {"X-API-Key": key}
-    api_response = activity_client.get("/al/activity.json", headers=headers)
+    api_response = activity_client.get("/al/activity", headers=headers)
     assert api_response.status_code == status
     assert not api_response.headers.getlist("Set-Cookie")
-    assert activity_client.get("/al/browser/activity.json").status_code == 403
+    assert activity_client.get("/al/browser/activity").status_code == 403
 
     activity_client.get("/test-login/advocate")
-    api_response = activity_client.get("/al/activity.json", headers=headers)
+    api_response = activity_client.get("/al/activity", headers=headers)
     assert api_response.status_code == status
     assert not api_response.headers.getlist("Set-Cookie")
     with activity_client.session_transaction() as browser_session:
@@ -367,16 +367,16 @@ def test_api_key_requests_do_not_create_or_replace_browser_login(
 def test_browser_activity_requires_admin_login_not_an_api_key(activity_client):
     assert (
         activity_client.get(
-            "/al/browser/activity.json", headers={"X-API-Key": "admin"}
+            "/al/browser/activity", headers={"X-API-Key": "admin"}
         ).status_code
         == 403
     )
     activity_client.get("/test-login/advocate")
-    assert activity_client.get("/al/browser/activity.json").status_code == 403
+    assert activity_client.get("/al/browser/activity").status_code == 403
     activity_client.get("/test-login/admin")
     # The deploy endpoint still requires a key with an interactive admin cookie.
-    assert activity_client.get("/al/activity.json").status_code == 403
-    response = activity_client.get("/al/browser/activity.json")
+    assert activity_client.get("/al/activity").status_code == 403
+    response = activity_client.get("/al/browser/activity")
     assert response.status_code == 200
     assert response.json == {
         "count": 0,
@@ -391,7 +391,7 @@ def test_browser_reuses_snapshot_until_expiry_but_deploy_check_scans(
     dashboard, activity_client
 ):
     backend = dashboard._presence_redis
-    url = "/al/browser/activity.json"
+    url = "/al/browser/activity"
     activity_client.get("/test-login/admin")
     first = activity_client.get(url).json
     assert backend.scan_count == 1
@@ -399,7 +399,7 @@ def test_browser_reuses_snapshot_until_expiry_but_deploy_check_scans(
     backend.now += 29
     assert activity_client.get(url).json == dict(first, snapshot_age_seconds=29)
     assert backend.scan_count == 1
-    deploy = activity_client.get("/al/activity.json", headers={"X-API-Key": "admin"})
+    deploy = activity_client.get("/al/activity", headers={"X-API-Key": "admin"})
     assert deploy.json == {"count": 0, "sessions": []}
     assert backend.scan_count == 2
 
@@ -412,7 +412,7 @@ def test_browser_does_not_scan_during_another_workers_refresh(dashboard, activit
     backend = dashboard._presence_redis
     backend.locked = True
     activity_client.get("/test-login/admin")
-    response = activity_client.get("/al/browser/activity.json")
+    response = activity_client.get("/al/browser/activity")
     assert response.status_code == 503
     assert "count" not in response.json
     assert backend.scan_count == 0
@@ -426,7 +426,7 @@ def test_activity_json_does_not_report_redis_outage_as_idle(dashboard, activity_
     dashboard._presence_redis = RedisDown()
     assert dashboard.live_presence() is None
     for key in ("admin", "redis-auth-down"):
-        response = activity_client.get("/al/activity.json", headers={"X-API-Key": key})
+        response = activity_client.get("/al/activity", headers={"X-API-Key": key})
         assert response.status_code == 503
         assert response.headers["Cache-Control"] == "no-store"
         assert response.json == {"error": "Live interview presence is unavailable."}

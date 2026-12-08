@@ -44,7 +44,7 @@
       details.hidden = true;
       body.replaceChildren();
       try {
-        const response = await fetch(`${root}/al/browser/activity.json`, {
+        const response = await fetch(`${root}/al/browser/activity`, {
           mode: "same-origin",
           credentials: "same-origin",
           cache: "no-store",

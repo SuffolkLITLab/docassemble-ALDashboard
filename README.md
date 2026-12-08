@@ -123,7 +123,7 @@ admin API key**:
 ```sh
 curl --fail --silent --show-error --max-time 15 \
   -H "X-API-Key: $DOCASSEMBLE_API_KEY" \
-  https://YOURSERVER/al/activity.json
+  https://YOURSERVER/al/activity
 ```
 
 On HTTP 200, the response is `{"count": 0, "sessions": []}` when no recent

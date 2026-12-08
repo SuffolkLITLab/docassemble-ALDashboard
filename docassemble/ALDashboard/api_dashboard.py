@@ -189,7 +189,7 @@ def _activity_response(status: int = 200, *, browser: bool = False):
     return response, status
 
 
-@app.route("/al/activity.json", methods=["GET"])
+@app.route("/al/activity", methods=["GET"])
 @csrf.exempt
 def api_activity_json():
     """Return a fresh deployment-check snapshot for an unrestricted admin key."""
@@ -211,7 +211,7 @@ def api_activity_json():
     return _activity_response()
 
 
-@app.route("/al/browser/activity.json", methods=["GET"])
+@app.route("/al/browser/activity", methods=["GET"])
 def api_browser_activity_json():
     """Serve the interview's empty panel using only a browser login, not API keys."""
     if not current_user.is_authenticated or not current_user.has_role_or_permission(

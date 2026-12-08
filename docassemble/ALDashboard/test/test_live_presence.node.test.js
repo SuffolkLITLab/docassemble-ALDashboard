@@ -118,7 +118,7 @@ test("loads live rows by a same-origin request and displays titles as text", asy
   await handlers.DOMContentLoaded();
   await handlers.daPageLoad();
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].url, "/docassemble/al/browser/activity.json");
+  assert.equal(requests[0].url, "/docassemble/al/browser/activity");
   assert.equal(requests[0].options.credentials, "same-origin");
   assert.equal(requests[0].options.mode, "same-origin");
   assert.equal(rows[0][0].textContent, title);
@@ -148,7 +148,7 @@ test("a deferred asset waits for docassemble's mount path", async () => {
   assert.equal(requests.length, 0);
   window.daPathRoot = "/docassemble/";
   await handlers.daPageLoad();
-  assert.equal(requests[0].url, "/docassemble/al/browser/activity.json");
+  assert.equal(requests[0].url, "/docassemble/al/browser/activity");
   assert.match(
     status.textContent,
     /No recent browser check-ins.*1 second old when loaded/,

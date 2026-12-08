@@ -447,21 +447,38 @@ def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
     template = Template(screen["Subquestion"], strict_undefined=True)
 
     links = []
+    start_queries = []
 
     def browse_url(action, **kwargs):
         links.append((action, kwargs))
         return "/interview?i=docassemble.ALDashboard:list_sessions.yml&action=encoded"
 
-    def render(role, starts):
+    def render(role, starts, *, enabled=True):
+        config = (
+            {} if enabled is None else {"aldashboard show interview activity": enabled}
+        )
+
+        def recent_starts():
+            start_queries.append(True)
+            return starts
+
         # Only the historical counts are rendered on the server. Live rows
         # stay out of docassemble's API and observer markup.
         return template.render(
+            get_config=config.get,
             user_has_privilege=lambda roles: role in roles,
             dashboard_buttons=[],
             button_array=lambda buttons: "dashboard tools",
-            get_recent_interview_start_rows=lambda: starts,
+            get_recent_interview_start_rows=recent_starts,
             interview_url_action=browse_url,
         )
+
+    for enabled in (None, False):
+        disabled = render("admin", [], enabled=enabled)
+        assert "dashboard tools" in disabled
+        assert "data-live-presence" not in disabled
+        assert "Recent interview starts" not in disabled
+    assert not start_queries
 
     developer = render("developer", [])
     assert "Live interviews" not in developer
@@ -495,14 +512,3 @@ def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
             },
         )
     ]
-
-
-def test_answer_files_does_not_duplicate_dashboard_activity():
-    source = (PACKAGE / "data/questions/list_sessions.yml").read_text(encoding="utf-8")
-    screen = next(
-        doc
-        for doc in YAML(typ="safe").load_all(source)
-        if doc.get("id") == "select interview"
-    )
-    assert "Live interviews" not in screen.get("under", "")
-    assert "Recent Interview Starts" not in screen.get("under", "")

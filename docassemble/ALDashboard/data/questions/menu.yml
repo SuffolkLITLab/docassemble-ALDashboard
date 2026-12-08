@@ -28,6 +28,7 @@ Subquestion: |
 
   ${ button_array(dashboard_buttons) }
 
+  % if get_config("aldashboard show interview activity", False) is True:
   % if user_has_privilege(['admin']):
   <section data-live-presence class="border rounded p-3 my-3" aria-label="Live interviews">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -97,6 +98,7 @@ Subquestion: |
     </table>
     % endif
   </section>
+  % endif
 event: dashboard
 ---
 variable name: dashboard_buttons

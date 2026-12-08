@@ -9,6 +9,10 @@ default screen parts:
     ${ action_button_html(interview_url(i=f"{user_info().package}:menu.yml"), label="Back to Dashboard") }
     % endif
 ---
+features:
+  css:
+    - docassemble.ALDashboard:data/static/heatmap.css
+---
 modules:
   - .aldashboard
 ---
@@ -41,6 +45,17 @@ code: |
   }
 ---
 code: |
+  # Compute current interview usage and apply heatmap styles
+  if user_has_privilege(["admin", "developer"]):
+    current_interview_usage = dashboard_session_activity()
+    current_usage_rows = make_usage_rows(
+      current_interview_usage, nicer_interview_filename, limit=10
+    )
+    current_usage_rows = compute_heatmap_styles(current_usage_rows)
+  else:
+    current_usage_rows = []
+---
+code: |
   # Used to decide whether it's safe to load every user into the dropdown below, 
   # or whether the server has too many users for that
   if can_access_user_sessions():
@@ -56,6 +71,42 @@ subquestion: |
   Pick an interview from the list below, or type a filename like: `docassemble.playground1:data/questions/interview.yml`
   % else:
   You can only view sessions for interviews you have access to.
+  % endif
+under: |
+  % if user_has_privilege(['admin', 'developer']):
+  % if current_usage_rows:
+  <h2 class="h4">Current Interview Usage</h2>
+  <table class="table table-sm table-striped">
+    <thead>
+      <tr>
+        <th>Interview</th>
+        <th class="text-center">1m</th>
+        <th class="text-center">5m</th>
+        <th class="text-center">10m</th>
+        <th class="text-center">30m</th>
+        <th class="text-center">60m</th>
+        <th class="text-center">120m</th>
+        <th class="text-center">Users</th>
+      </tr>
+    </thead>
+        <tbody>
+        % for r in current_usage_rows:
+          <tr>
+            <td><a href="${ url_action("set_interview_to_browse", filename=r['filename']) }">${ r['title'] }</a></td>
+            <td class="text-center heat-cell" style="${ r.get('style_attr_1','') }">${ r['s_1'] }</td>
+            <td class="text-center heat-cell" style="${ r.get('style_attr_5','') }">${ r['s_5'] }</td>
+            <td class="text-center heat-cell" style="${ r.get('style_attr_10','') }">${ r['s_10'] }</td>
+            <td class="text-center heat-cell" style="${ r.get('style_attr_30','') }">${ r['s_30'] }</td>
+            <td class="text-center heat-cell" style="${ r.get('style_attr_60','') }">${ r['s_60'] }</td>
+            <td class="text-center heat-cell" style="${ r.get('style_attr_120','') }">${ r['s_120'] }</td>
+            <td class="text-center heat-cell" style="${ r.get('style_attr_users','') }">${ r['users'] }</td>
+          </tr>
+        % endfor
+        </tbody>
+  </table>
+  % else:
+  <div class="alert alert-secondary">Nobody is using the server right now (no sessions started in last 120 minutes).</div>
+  % endif
   % endif
 fields:
   - Mode: session_list_mode

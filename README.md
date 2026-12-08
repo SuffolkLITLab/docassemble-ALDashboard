@@ -101,25 +101,18 @@ If you want the ALDashboard to be a dropdown option for admins and developers, a
 
 ## Check for open interviews before deploying
 
-To show **Live interviews** and **Recent interview starts** on the main dashboard,
-add this server configuration setting:
+From the dashboard, choose **Interview activity**. Administrators can see
+**Live interviews**, and both administrators and developers can see
+**Recent interview starts**. The dashboard itself does not collect either report.
 
-```yaml
-aldashboard show interview activity: true
-```
-
-Both sections are off by default. This setting only affects the main dashboard,
-not **View answer files** or the standalone deployment-check endpoint. When
-enabled, the main dashboard shows administrators **Live interviews** below the
-buttons.
-Select **Refresh** to check for a newer snapshot. The dashboard reuses a shared
-snapshot for 30 seconds and shows when it was collected. Expand **Session
-details** to see one row per interview session with a browser check-in in roughly
-the minute before collection, excluding ALDashboard itself. **Last saved (UTC)**
-comes from persisted session state, not from the check-in, and can also reflect
-saves other than answering a question. The **Recent interview starts** chart
-below **Live interviews** counts starts, not open sessions. Select an interview
-in the heatmap to browse its saved sessions. Each interview name spans the
+Select **Refresh** to check for a newer live snapshot. The activity screen reuses
+a shared snapshot for 30 seconds and shows when it was collected. Expand
+**Session details** to see one row per interview session with a browser check-in
+in roughly the minute before collection, excluding ALDashboard itself.
+**Last saved (UTC)** comes from persisted session state, not from the check-in,
+and can also reflect saves other than answering a question. The **Recent
+interview starts** chart counts starts, not open sessions. Select an interview
+in the chart to browse its saved sessions. Each interview name spans the
 table, with all six time windows and the user count directly beneath it.
 
 A check-in means a browser tab is open, not that someone is typing. Background

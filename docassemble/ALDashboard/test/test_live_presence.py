@@ -432,53 +432,53 @@ def test_activity_json_does_not_report_redis_outage_as_idle(dashboard, activity_
         assert response.json == {"error": "Live interview presence is unavailable."}
 
 
-def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
+def test_dashboard_links_to_activity_without_loading_the_reports():
+    source = (PACKAGE / "data/questions/menu.yml").read_text(encoding="utf-8")
+    blocks = list(YAML(typ="safe").load_all(source))
+    buttons = next(
+        b["data"] for b in blocks if b.get("variable name") == "dashboard_buttons"
+    )
+    button = next(b for b in buttons if b["name"] == "Interview activity")
+    assert ":interview_activity.yml" in button["url"]
+    assert set(button["privilege"]) == {"admin", "developer"}
+    assert "get_recent_interview_start_rows" not in source
+    assert "live_presence.js" not in source
+    assert "data-live-presence" not in source
+
+
+def test_activity_screen_shows_recent_starts_below_the_admin_live_panel():
     try:
         from docassemble_mako.template import Template  # type: ignore[import-untyped, import-not-found]
     except ModuleNotFoundError:
         from docassemble.base.mako.template import Template
 
-    source = (PACKAGE / "data/questions/menu.yml").read_text(encoding="utf-8")
-    screens = list(YAML(typ="safe").load_all(source))
-    # The page itself is limited to admin and developer, so the historical
-    # counts block needs no guard of its own.
-    assert set(screens[0]["metadata"]["required privileges"]) == {"admin", "developer"}
-    screen = next(doc for doc in screens if doc.get("id") == "dashboard menu")
+    questions = PACKAGE / "data/questions"
+    source = (questions / "interview_activity.yml").read_text(encoding="utf-8")
+    blocks = list(YAML(typ="safe").load_all(source))
+    assert any("nav.yml" in block.get("include", []) for block in blocks)
+    nav = (questions / "nav.yml").read_text(encoding="utf-8")
+    metadata = next(block["metadata"] for block in YAML(typ="safe").load_all(nav))
+    assert set(metadata["required privileges"]) == {"admin", "developer"}
+    assert any(
+        b.get("features", {}).get("javascript") == "live_presence.js" for b in blocks
+    )
+    screen = next(block for block in blocks if block.get("id") == "interview activity")
     template = Template(screen["Subquestion"], strict_undefined=True)
 
     links = []
-    start_queries = []
 
     def browse_url(action, **kwargs):
         links.append((action, kwargs))
         return "/interview?i=docassemble.ALDashboard:list_sessions.yml&action=encoded"
 
-    def render(role, starts, *, enabled=True):
-        config = (
-            {} if enabled is None else {"aldashboard show interview activity": enabled}
-        )
-
-        def recent_starts():
-            start_queries.append(True)
-            return starts
-
+    def render(role, starts):
         # Only the historical counts are rendered on the server. Live rows
         # stay out of docassemble's API and observer markup.
         return template.render(
-            get_config=config.get,
             user_has_privilege=lambda roles: role in roles,
-            dashboard_buttons=[],
-            button_array=lambda buttons: "dashboard tools",
-            get_recent_interview_start_rows=recent_starts,
+            get_recent_interview_start_rows=lambda: starts,
             interview_url_action=browse_url,
         )
-
-    for enabled in (None, False):
-        disabled = render("admin", [], enabled=enabled)
-        assert "dashboard tools" in disabled
-        assert "data-live-presence" not in disabled
-        assert "Recent interview starts" not in disabled
-    assert not start_queries
 
     developer = render("developer", [])
     assert "Live interviews" not in developer
@@ -489,7 +489,6 @@ def test_dashboard_shows_recent_starts_below_the_admin_live_panel():
     row.update({f"s_{minute}": 1 for minute in (1, 5, 10, 30, 60, 120)})
     page = render("admin", [row])
     assert "Loading live interview presence" in page
-    assert page.index("dashboard tools") < page.index("Live interviews")
     assert page.index("Live interviews") < page.index("Recent interview starts")
     assert 'type="button"' in page and "Refresh" in page
     assert "<details" in page and "<tbody></tbody>" in page

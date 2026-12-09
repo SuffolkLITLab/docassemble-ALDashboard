@@ -366,7 +366,7 @@ curl -X POST "https://YOURSERVER/al/api/v1/dashboard/docx/auto-label" \
   -F "file=@/path/to/input.docx" \
   -F "openai_base_url=https://YOURRESOURCE.openai.azure.com/openai/v1/" \
   -F "openai_api=YOUR_AZURE_OPENAI_KEY" \
-  -F "openai_model=gpt-5-mini"
+  -F "openai_model=gpt-6.1-terra"
 ```
 
 Step 2. Poll job until `status=succeeded`, then read `data.results`

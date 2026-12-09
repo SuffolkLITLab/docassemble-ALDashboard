@@ -7,6 +7,7 @@ from typing import Any, Dict, Mapping, Optional, cast
 
 from ruamel.yaml import YAML
 
+LABELER_DEFAULT_MODEL = "gpt-6.1-terra"
 DEFAULT_LABELER_PROMPT_LIBRARY_PATH = "labeler_prompt_library.yml"
 
 DEFAULT_LABELER_BRANDING: Dict[str, str] = {

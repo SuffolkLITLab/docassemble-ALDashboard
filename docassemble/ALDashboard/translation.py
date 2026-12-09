@@ -102,12 +102,11 @@ DEFAULT_TRANSLATION_MODEL = "gpt-5.6-luna"
 
 # Tried in order when a model keeps returning Mako that will not parse. What
 # breaks a repeated failure is a *different* model, not a dearer one, so this
-# drops back through older generations and never climbs: terra and sol cost 10x
-# and 17x what luna does, which is not a bill to run up on a retry.
+# keeps retries on small models.
 #
-# Cost is the constraint, so the entries are the older models that are actually
+# Cost is the constraint, so the entries are alternatives that are
 # cheaper than the default, blended over a million tokens in and out:
-# gpt-4.1-nano $0.50 and gpt-5-nano $0.45 against luna's $1.40. gpt-5.4-nano
+# gpt-4.1-nano $0.50 and gpt-6-luna $0.60 against the default's $1.40. gpt-5.4-nano
 # ($1.45) and gpt-4.1 ($10.00) are older but dearer, so they are left out.
 # `test_translation_fallback_chain` holds this to it.
 #
@@ -117,7 +116,7 @@ DEFAULT_TRANSLATION_MODEL = "gpt-5.6-luna"
 TRANSLATION_MODEL_FALLBACK_CHAIN = (
     "gpt-5.6-luna",
     "gpt-4.1-nano",
-    "gpt-5-nano",
+    "gpt-6-luna",
 )
 
 

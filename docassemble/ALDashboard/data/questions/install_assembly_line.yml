@@ -658,7 +658,7 @@ fields:
     show if: configure_api_llm
   - "Default LLM model (`open ai` -> `default model`)": the_config['open ai']['default model']
     required: False
-    default: ${ the_config.get("open ai", {}).get("default model", "gpt-5-nano") }
+    default: ${ the_config.get("open ai", {}).get("default model", "gpt-6-luna") }
     show if: configure_api_llm
   - "Reasoning effort (`open ai` -> `reasoning effort`)": the_config['open ai']['reasoning effort']
     datatype: radio

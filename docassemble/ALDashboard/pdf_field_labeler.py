@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 
+from .labeler_config import LABELER_DEFAULT_MODEL
+
+
 class PDFLabelingError(RuntimeError):
     pass
 
@@ -244,7 +247,7 @@ Return target_field_names as an ordered array aligned exactly with the original 
             user_message=user_message,
             max_tokens=15000,
             api_key=openai_api,
-            model=model or "gpt-5-nano",
+            model=model or LABELER_DEFAULT_MODEL,
             openai_base_url=openai_base_url,
         )
 
@@ -291,7 +294,7 @@ def _generate_ai_relabel_mapping_for_unique_fields(
         pdf_path=input_pdf_path,
         original_field_names=current_names,
         api_key=openai_api,
-        model=model or "gpt-5-nano",
+        model=model or LABELER_DEFAULT_MODEL,
         openai_base_url=openai_base_url,
     )
     if not isinstance(mapping, dict):

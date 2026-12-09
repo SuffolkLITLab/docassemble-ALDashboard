@@ -13,6 +13,8 @@ from flask import request
 from docassemble.base.error import DAError
 from docassemble.base.util import log
 
+from .labeler_config import LABELER_DEFAULT_MODEL
+
 DASHBOARD_API_BASE_PATH = "/al/api/v1/dashboard"
 
 DEFAULT_MAX_UPLOAD_BYTES = 25 * 1024 * 1024
@@ -498,7 +500,7 @@ def docx_labeler_suggest_payload_from_options(
     custom_prompt = raw.get("custom_prompt")
     additional_instructions = raw.get("additional_instructions")
     defragment_runs = parse_bool(raw.get("defragment_runs"), default=True)
-    model = str(raw.get("model") or "gpt-6.1-terra").strip() or "gpt-6.1-terra"
+    model = str(raw.get("model") or "").strip() or LABELER_DEFAULT_MODEL
 
     judge_model_raw = raw.get("judge_model")
     judge_model = None
@@ -737,7 +739,7 @@ def autolabel_payload_from_options(raw_options: Mapping[str, Any]) -> Dict[str, 
         openai_base_url_override = str(openai_base_url_override)
     openai_model_override = raw.get("openai_model")
     if openai_model_override is not None:
-        openai_model_override = str(openai_model_override)
+        openai_model_override = str(openai_model_override).strip()
     custom_prompt_override = raw.get("custom_prompt")
     if custom_prompt_override is not None:
         custom_prompt_override = str(custom_prompt_override)
@@ -781,7 +783,7 @@ def autolabel_payload_from_options(raw_options: Mapping[str, Any]) -> Dict[str, 
             primary_person_variable=primary_person_variable,
             openai_api=openai_api_override,
             openai_base_url=openai_base_url_override,
-            model=openai_model_override or "gpt-5-nano",
+            model=openai_model_override or LABELER_DEFAULT_MODEL,
             custom_prompt=custom_prompt_override,
             additional_instructions=additional_instructions_override,
             max_output_tokens=parsed_max_output_tokens,
@@ -1071,7 +1073,7 @@ def relabel_payload_from_options(raw_options: Mapping[str, Any]) -> Dict[str, An
         openai_base_url_override = str(openai_base_url_override)
     openai_model_override = raw.get("openai_model")
     if openai_model_override is not None:
-        openai_model_override = str(openai_model_override)
+        openai_model_override = str(openai_model_override).strip()
     custom_prompt_override = raw.get("custom_prompt")
     if custom_prompt_override is not None:
         custom_prompt_override = str(custom_prompt_override)
@@ -1126,7 +1128,7 @@ def relabel_payload_from_options(raw_options: Mapping[str, Any]) -> Dict[str, An
                     primary_person_variable=primary_person_variable,
                     openai_api=openai_api_override,
                     openai_base_url=openai_base_url_override,
-                    model=openai_model_override or "gpt-5-nano",
+                    model=openai_model_override or LABELER_DEFAULT_MODEL,
                     custom_prompt=custom_prompt_override,
                     additional_instructions=additional_instructions_override,
                     max_output_tokens=parsed_max_output_tokens,
@@ -2209,7 +2211,7 @@ def pdf_fields_detect_payload_from_options(
     )
     relabel_with_ai = parse_bool(raw.get("relabel_with_ai"), default=False)
     jur = str(raw.get("jur") or "MA").strip() or "MA"
-    model = str(raw.get("model") or "").strip() or None
+    model = str(raw.get("model") or "").strip() or LABELER_DEFAULT_MODEL
     openai_api = (
         str(raw.get("openai_api")) if raw.get("openai_api") is not None else None
     )
@@ -2296,7 +2298,7 @@ def pdf_fields_relabel_payload_from_options(
     include_pdf_base64 = parse_bool(raw.get("include_pdf_base64"), default=True)
     relabel_with_ai = parse_bool(raw.get("relabel_with_ai"), default=False)
     jur = str(raw.get("jur") or "MA").strip() or "MA"
-    model = str(raw.get("model") or "").strip() or None
+    model = str(raw.get("model") or "").strip() or LABELER_DEFAULT_MODEL
     openai_api = (
         str(raw.get("openai_api")) if raw.get("openai_api") is not None else None
     )

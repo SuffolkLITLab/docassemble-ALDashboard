@@ -99,8 +99,8 @@ __all__ = []
 LABELER_BASE_PATH = "/al"
 
 OPENAI_LABELER_MODELS = [
-    "gpt-5-mini",
-    "gpt-5",
+    "gpt-6.1-terra",
+    "gpt-6.2-sol",
     "gpt-4.1-mini",
     "gpt-4.1",
     "gpt-5-nano",
@@ -125,7 +125,7 @@ LABELER_MODEL_SET_PRIORITY = [
     GEMINI_LABELER_MODELS,
     CLAUDE_LABELER_MODELS,
 ]
-LABELER_DEFAULT_MODEL = "gpt-5-mini"
+LABELER_DEFAULT_MODEL = "gpt-6.1-terra"
 LABELER_JOB_KEY_PREFIX = "da:aldashboard:labeler-job:"
 LABELER_JOB_EXPIRE_SECONDS = 24 * 60 * 60
 ASYNC_CELERY_MODULE = "docassemble.ALDashboard.api_dashboard_worker"
@@ -672,7 +672,7 @@ def _build_labeler_model_catalog() -> Dict[str, Any]:
             )
 
         if provider_family == "openai":
-            default_model = "gpt-5-mini"
+            default_model = LABELER_DEFAULT_MODEL
         elif recommended_models:
             default_model = recommended_models[0]
         else:

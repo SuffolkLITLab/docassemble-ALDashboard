@@ -498,7 +498,7 @@ def docx_labeler_suggest_payload_from_options(
     custom_prompt = raw.get("custom_prompt")
     additional_instructions = raw.get("additional_instructions")
     defragment_runs = parse_bool(raw.get("defragment_runs"), default=True)
-    model = str(raw.get("model") or "gpt-5-mini").strip() or "gpt-5-mini"
+    model = str(raw.get("model") or "gpt-6.1-terra").strip() or "gpt-6.1-terra"
 
     judge_model_raw = raw.get("judge_model")
     judge_model = None
@@ -2836,7 +2836,7 @@ def build_docs_html() -> str:
   -F "file=@/path/to/input.docx" \\
   -F "openai_base_url=https://YOURRESOURCE.openai.azure.com/openai/v1/" \\
   -F "openai_api=YOUR_AZURE_OPENAI_KEY" \\
-  -F "openai_model=gpt-5-mini"</code></pre>
+  -F "openai_model=gpt-6.1-terra"</code></pre>
   <p><strong>Step 2: Poll job and read <code>data.results</code>:</strong></p>
   <pre><code>curl -H "X-API-Key: YOUR_API_KEY" \\
   "https://YOURSERVER{DASHBOARD_API_BASE_PATH}/jobs/JOB_ID"</code></pre>

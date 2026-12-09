@@ -1229,7 +1229,7 @@ def review_flagged_docx_label_suggestions(
     openai_client: Optional[Any] = None,
     openai_api: Optional[str] = None,
     openai_base_url: Optional[str] = None,
-    model: str = "gpt-5-mini",
+    model: str = "gpt-6.1-terra",
     max_output_tokens: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Ask an LLM to review only deterministic-validator flagged suggestions.
@@ -1500,7 +1500,7 @@ def review_docx_label_candidate_groups(
     openai_client: Optional[Any] = None,
     openai_api: Optional[str] = None,
     openai_base_url: Optional[str] = None,
-    model: str = "gpt-5-mini",
+    model: str = "gpt-6.1-terra",
     max_output_tokens: Optional[int] = None,
     prompt_profile: str = DEFAULT_DOCX_PROMPT_PROFILE,
 ) -> Dict[str, Any]:
@@ -1831,7 +1831,7 @@ def aggregate_docx_label_suggestion_runs(
         openai_client=openai_client,
         openai_api=openai_api,
         openai_base_url=openai_base_url,
-        model=judge_model or "gpt-5-mini",
+        model=judge_model or "gpt-6.1-terra",
         max_output_tokens=judge_max_output_tokens,
         prompt_profile=prompt_profile,
     )
@@ -1913,7 +1913,7 @@ def get_voted_docx_label_suggestions(
     openai_client: Optional[Any] = None,
     openai_api: Optional[str] = None,
     openai_base_url: Optional[str] = None,
-    model: str = "gpt-5-mini",
+    model: str = "gpt-6.1-terra",
     generator_models: Optional[Sequence[str]] = None,
     judge_model: Optional[str] = None,
     prompt_profile: str = DEFAULT_DOCX_PROMPT_PROFILE,
@@ -2192,7 +2192,7 @@ def get_labeled_docx_runs(
     openai_client: Optional[Any] = None,
     openai_api: Optional[str] = None,
     openai_base_url: Optional[str] = None,
-    model: str = "gpt-5-mini",
+    model: str = "gpt-6.1-terra",
     prompt_profile: str = DEFAULT_DOCX_PROMPT_PROFILE,
     prompt_library_path: Optional[str] = None,
     optional_context: Optional[str] = None,

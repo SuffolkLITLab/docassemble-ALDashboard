@@ -223,8 +223,8 @@
     existingLabels: [],
     suggestions: [],
     labelRenames: {},
-    defaultModel: "gpt-5-mini",
-    recommendedModels: ["gpt-5-mini"],
+    defaultModel: "gpt-6.1-terra",
+    recommendedModels: ["gpt-6.1-terra"],
     availableModels: [],
     auth: {
       isAuthenticated: false,
@@ -276,7 +276,7 @@
         "standard",
       model:
         (DOCX_LABELER_CONFIG.settings && DOCX_LABELER_CONFIG.settings.model) ||
-        "gpt-5-mini",
+        "gpt-6.1-terra",
       judgeModel:
         (DOCX_LABELER_CONFIG.settings &&
           DOCX_LABELER_CONFIG.settings.judgeModel) ||

@@ -178,7 +178,7 @@ class TestPDFFieldLabeler(unittest.TestCase):
                 self.assertEqual(original_field_names, ["field_a", "field_b"])
                 self.assertIsNone(api_key)
                 self.assertIsNone(openai_base_url)
-                self.assertEqual(model, "gpt-5-nano")
+                self.assertEqual(model, "gpt-6.1-terra")
                 return {
                     "field_a": "users[0].name.first",
                     "field_b": "users[0].name.last",

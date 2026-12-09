@@ -20,6 +20,8 @@ from docassemble.ALDashboard.api_dashboard_utils import (
     docx_runs_payload_from_options,
     interview_lint_payload_from_options,
     parse_bool,
+    pdf_fields_detect_payload_from_options,
+    pdf_fields_relabel_payload_from_options,
     relabel_payload_from_options,
     validate_docx_payload_from_options,
     yaml_check_payload_from_options,
@@ -55,6 +57,54 @@ class TestDashboardAPIUtils(unittest.TestCase):
         self.assertEqual(len(payload), 1)
         self.assertFalse(payload[0]["autoSize"])
         self.assertEqual(payload[0]["fontSize"], 11)
+
+    def test_labeling_adapters_use_terra_and_honor_explicit_models(self):
+        adapters = [
+            (
+                pdf_fields_detect_payload_from_options,
+                "pdf_field_labeler.detect_pdf_fields_and_optionally_relabel",
+                "pdf",
+                "model",
+            ),
+            (
+                pdf_fields_relabel_payload_from_options,
+                "pdf_field_labeler.relabel_existing_pdf_fields",
+                "pdf",
+                "model",
+            ),
+            (
+                autolabel_payload_from_options,
+                "docx_wrangling.get_labeled_docx_runs",
+                "docx",
+                "openai_model",
+            ),
+            (
+                relabel_payload_from_options,
+                "docx_wrangling.get_labeled_docx_runs",
+                "docx",
+                "openai_model",
+            ),
+        ]
+        for adapter, target, suffix, key in adapters:
+            for supplied, expected in [
+                (None, "gpt-6.1-terra"),
+                ("  ", "gpt-6.1-terra"),
+                ("my-deployment", "my-deployment"),
+            ]:
+                with self.subTest(adapter=adapter.__name__, supplied=supplied):
+                    options = {
+                        "filename": f"test.{suffix}",
+                        "file_content_base64": "YQ==",
+                        "include_pdf_base64": False,
+                    }
+                    if supplied is not None:
+                        options[key] = supplied
+                    with patch(
+                        "docassemble.ALDashboard." + target,
+                        return_value={} if suffix == "pdf" else [],
+                    ) as helper:
+                        adapter(options)
+                        self.assertEqual(helper.call_args.kwargs["model"], expected)
 
     def test_parse_bool_accepts_common_values(self):
         self.assertTrue(parse_bool("true"))

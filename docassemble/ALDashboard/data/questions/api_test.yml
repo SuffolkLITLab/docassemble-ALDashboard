@@ -111,8 +111,7 @@ fields:
   - note: |
       Chat Completion (OpenAI, Google Gemini, Azure, etc.)
 
-      Will only try the default model specified by llms.py, which
-      as of this writing is gpt-5-nano.
+      This test uses the default model selected by ALToolbox.
 
       % if user_has_privilege("admin"):
       Dictionary-style config: 

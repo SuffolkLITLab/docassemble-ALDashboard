@@ -78,7 +78,7 @@ fields:
     input type: radio
     choices:
       - GPT-5.6 Luna (cheapest, default): gpt-5.6-luna
-      - GPT-5 Nano (legacy): gpt-5-nano
+      - GPT-6 Luna: gpt-6-luna
       - GPT-6.1 Terra: gpt-6.1-terra
       - GPT-6.2 Sol: gpt-6.2-sol
       - GPT-4.1 Mini (legacy): gpt-4.1-mini

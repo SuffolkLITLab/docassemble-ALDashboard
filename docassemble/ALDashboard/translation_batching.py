@@ -90,6 +90,9 @@ def _large_context(
 
 
 MODEL_PRICING: Dict[str, ModelPricing] = {
+    "gpt-6-luna": _large_context(0.10, 0.01, 0.50),
+    "gpt-6.1-terra": _large_context(1.00, 0.05, 5.00),
+    "gpt-6.2-sol": _large_context(2.00, 0.10, 10.00),
     "gpt-5.6-luna": _large_context(0.20, 0.02, 1.20),
     "gpt-5.6-terra": _large_context(2.00, 0.20, 12.00),
     "gpt-5.6-sol": _large_context(4.00, 0.40, 20.00),

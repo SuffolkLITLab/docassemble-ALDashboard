@@ -104,7 +104,7 @@ OPENAI_LABELER_MODELS = [
     "gpt-6.2-sol",
     "gpt-4.1-mini",
     "gpt-4.1",
-    "gpt-5-nano",
+    "gpt-6-luna",
 ]
 GEMINI_LABELER_MODELS = [
     "gemini-2.5-flash",

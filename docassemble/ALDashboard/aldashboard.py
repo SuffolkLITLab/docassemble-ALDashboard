@@ -5,7 +5,11 @@ import re
 import ast
 import requests
 import calendar
+import json
+import time
 from importlib.metadata import distributions
+from itertools import islice
+from docassemble.webapp.daredis import r
 from docassemble.webapp.users.models import UserModel, Role, UserRoles
 
 try:
@@ -24,8 +28,11 @@ from flask import current_app, flash, redirect
 
 # SQLAlchemy expressions are shared by both the legacy engine and Flask extension.
 from sqlalchemy.sql import text
-from sqlalchemy import bindparam, func, or_, select
+from sqlalchemy import bindparam, func, or_, select, tuple_
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import joinedload
+from redis import ConnectionPool, Redis
+from redis.exceptions import RedisError
 from typing import Any, List, Tuple, Dict, Optional, Callable, Set
 import math
 import docassemble.webapp.worker
@@ -151,6 +158,8 @@ __all__ = [
     "dashboard_get_session_variables",
     "dashboard_find_session_filename",
     "dashboard_session_activity",
+    "get_recent_interview_start_rows",
+    "live_presence",
     "make_usage_rows",
     "compute_heatmap_styles",
     "nicer_interview_filename",
@@ -2508,23 +2517,29 @@ def dashboard_session_activity(
     exclude_prefixes = tuple(excl for excl in exclude_set if excl.endswith(":"))
     exclude_exact = {excl for excl in exclude_set if not excl.endswith(":")}
 
-    # userdict has no index on modtime, so only look at sessions that show up in the newest rows
-    # Run the query once for the largest window and split the results into the smaller windows
+    # There is no index on modtime. Use the primary key to bound the candidate
+    # scan, then use the (key, filename) index to check each candidate's full
+    # history. Query the largest window once and split the results below.
     query = text("""
-SELECT sub.key, sub.filename, sub.starttime, userdictkeys.user_id
+SELECT candidate.key, candidate.filename, history.starttime, userdictkeys.user_id
 FROM (
-    SELECT key, filename, MIN(modtime) AS starttime
+    SELECT DISTINCT key, filename
+    FROM (
+        SELECT key, filename, modtime
+        FROM userdict
+        ORDER BY indexno DESC
+        LIMIT 25000
+    ) recent
+    WHERE modtime >= :cutoff
+) candidate
+CROSS JOIN LATERAL (
+    SELECT MIN(modtime) AS starttime
     FROM userdict
-    WHERE key IN (
-        SELECT key FROM (
-            SELECT key, modtime FROM userdict ORDER BY indexno DESC LIMIT 25000
-        ) recent
-        WHERE modtime >= :cutoff
-    )
-    GROUP BY key, filename
-) sub
-LEFT JOIN userdictkeys ON userdictkeys.key = sub.key
-WHERE sub.starttime >= :cutoff
+    WHERE userdict.key = candidate.key AND userdict.filename = candidate.filename
+) history
+LEFT JOIN userdictkeys
+    ON userdictkeys.key = candidate.key AND userdictkeys.filename = candidate.filename
+WHERE history.starttime >= :cutoff
     """)
     now = datetime.utcnow()
     largest = max((int(m) for m in minutes_list), default=0)
@@ -2561,6 +2576,163 @@ WHERE sub.starttime >= :cutoff
             for filename, user_sets in top[: int(limit)]
         ]
     return results
+
+
+def get_recent_interview_start_rows() -> list[dict] | None:
+    """Build the menu heatmap, or report unavailable without hiding the menu."""
+    try:
+        activity = dashboard_session_activity()
+    except SQLAlchemyError as exc:
+        log(f"ALDashboard: recent interview starts unavailable ({type(exc).__name__})")
+        return None
+    return compute_heatmap_styles(make_usage_rows(activity, nicer_interview_filename))
+
+
+# Keep core's Redis host, database, credentials and TLS settings, but don't
+# change the pool shared by docassemble's other request handlers.
+_PRESENCE_SNAPSHOT_KEY = "da:aldashboard:live-presence:v1"
+_PRESENCE_SNAPSHOT_TTL = 30
+_presence_redis = Redis(
+    connection_pool=ConnectionPool(
+        connection_class=r.connection_pool.connection_class,
+        **{
+            **r.connection_pool.connection_kwargs,
+            "socket_connect_timeout": 2,
+            "socket_timeout": 2,
+        },
+    )
+)
+
+
+def live_presence() -> list[dict[str, Any]] | None:
+    """Return recent browser check-ins, one row per (session, interview).
+
+    This is not a measure of typing or page advances. ``last_saved`` is the
+    latest saved session state in UTC, independent of the browser check-in.
+    A missing HTML or saved state record leaves its metadata unknown. Return
+    None (not an empty list) if the snapshot cannot be collected.
+    """
+    sessions: dict[tuple[str, str], dict[str, Any]] = {}
+    try:
+        # Never read the pickled da:session values. Match the full user suffix
+        # so colons in an interview filename are preserved.
+        keys = _presence_redis.scan_iter(match="da:session:uid:*", count=1000)
+        while batch := list(islice(keys, 100)):
+            records = []
+            html_keys = []
+            for raw_key in batch:
+                try:
+                    key = raw_key.decode() if isinstance(raw_key, bytes) else raw_key
+                except UnicodeDecodeError:
+                    continue
+                match = re.fullmatch(
+                    r"da:session:uid:([^:]+):i:(.+):userid:t?[0-9]+", key
+                )
+                if not match:
+                    continue
+                session_id, filename = match.groups()
+                if filename.startswith("docassemble.ALDashboard:"):
+                    continue
+                records.append((key, session_id, filename))
+                html_keys.append("da:html:" + key[len("da:session:") :])
+            if not records:
+                continue
+            with _presence_redis.pipeline(transaction=False) as pipe:
+                pipe.mget(html_keys)
+                for key, _, _ in records:
+                    pipe.exists(key)
+                metadata, *present = pipe.execute()
+            for (_, session_id, filename), raw_html, exists in zip(
+                records, metadata, present
+            ):
+                if not exists:  # The check-in key may have expired since SCAN.
+                    continue
+                row = sessions.setdefault(
+                    (session_id, filename),
+                    {
+                        "filename": filename,
+                        "title": None,
+                        "steps": None,
+                        "last_saved": None,
+                    },
+                )
+                if raw_html is None:
+                    continue
+                try:
+                    page = json.loads(raw_html)
+                except (ValueError, RecursionError):
+                    continue
+                if not isinstance(page, dict):
+                    continue
+                title, steps = page.get("browser_title"), page.get("steps")
+                if row["title"] is None and isinstance(title, str) and title.strip():
+                    row["title"] = title
+                if row["steps"] is None and type(steps) is int:
+                    row["steps"] = steps
+
+        # Interviews can override the default, so always report observed
+        # check-ins. An empty scan is inconclusive when the default is off or
+        # checks can be spaced at least as far apart as core's 60s key TTL.
+        if not sessions and not 0 < int(get_config("checkin interval", 6000)) < 60_000:
+            return None
+
+        if sessions:
+            pairs = iter(sessions)
+            with _get_db_session() as session:
+                while pair_batch := list(islice(pairs, 100)):
+                    query = (
+                        select(
+                            UserDict.key, UserDict.filename, func.max(UserDict.modtime)
+                        )
+                        .where(tuple_(UserDict.key, UserDict.filename).in_(pair_batch))
+                        .group_by(UserDict.key, UserDict.filename)
+                    )
+                    for session_id, filename, modtime in session.execute(query):
+                        if modtime is not None:
+                            sessions[session_id, filename]["last_saved"] = (
+                                modtime.replace(tzinfo=timezone.utc).isoformat()
+                            )
+    except (RedisError, SQLAlchemyError) as exc:
+        log(f"ALDashboard: live interview presence unavailable ({type(exc).__name__})")
+        return None
+
+    rows = []
+    for pair in sorted(sessions, key=lambda item: (item[1], item[0])):
+        row = sessions[pair]
+        row["title"] = row["title"] or row["filename"]
+        rows.append(row)
+    return rows
+
+
+def browser_presence_snapshot() -> dict[str, Any] | None:
+    """Reuse a complete dashboard snapshot across web workers for 30 seconds."""
+    try:
+        cached = _presence_redis.get(_PRESENCE_SNAPSHOT_KEY)
+        if cached is not None:
+            return json.loads(cached)
+
+        # Serialize cache misses across workers. Don't queue a dashboard
+        # request indefinitely behind a slow scan.
+        with _presence_redis.lock(
+            _PRESENCE_SNAPSHOT_KEY + ":lock", timeout=60, blocking_timeout=1
+        ):
+            cached = _presence_redis.get(_PRESENCE_SNAPSHOT_KEY)
+            if cached is not None:
+                return json.loads(cached)
+            sessions = live_presence()
+            if sessions is None:
+                return None
+            snapshot = {"snapshot_at": int(time.time()), "sessions": sessions}
+            _presence_redis.set(
+                _PRESENCE_SNAPSHOT_KEY,
+                json.dumps(snapshot),
+                ex=_PRESENCE_SNAPSHOT_TTL,
+                nx=True,
+            )
+            return snapshot
+    except (RedisError, ValueError) as exc:
+        log(f"ALDashboard: browser presence snapshot unavailable ({type(exc).__name__})")
+        return None
 
 
 def compute_heatmap_styles(rows, windows: Optional[tuple] = None):

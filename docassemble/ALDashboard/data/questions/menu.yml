@@ -12,13 +12,13 @@ metadata:
 modules:
   - docassemble.ALToolbox.misc
 ---
-features: 
+features:
   css: al_dashboard.css
 ---
 mandatory: True
 id: dashboard menu
 question: |
-  ALDashboard 
+  ALDashboard
 Subquestion: |
   This tool is used by admin users and developers to manage certain tasks.
 
@@ -43,6 +43,12 @@ data:
     image: chart-bar
     privilege:
       - admin
+  - name: Interview activity
+    url: ${ interview_url(i=user_info().package + ":interview_activity.yml", reset=1) }
+    image: chart-line
+    privilege:
+      - admin
+      - developer
   - name: Install assembly line
     url: ${ interview_url(i=user_info().package + ":install_assembly_line.yml", reset=1) }
     image: tasks
@@ -119,7 +125,7 @@ data:
     image: file-word
   - name: PDF utilities
     url: "/al/pdf-labeler"
-    image: file-pdf    
+    image: file-pdf
   - name: Compile Bootstrap theme
     url: ${ interview_url(i=user_info().package + ":compile_bootstrap.yml", reset=1) }
     image: palette

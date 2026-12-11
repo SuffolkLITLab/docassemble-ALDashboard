@@ -1,0 +1,89 @@
+---
+include:
+  - nav.yml
+---
+metadata:
+  title: Interview activity
+---
+modules:
+  - .aldashboard
+---
+features:
+  css: heatmap.css
+  javascript: live_presence.js
+---
+mandatory: True
+id: interview activity
+question: |
+  Interview activity
+Subquestion: |
+  % if user_has_privilege(['admin']):
+  <section data-live-presence class="border rounded p-3 my-3" aria-label="Live interviews">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div>
+        <h2 class="h4 mb-1">Live interviews</h2>
+        <p class="mb-0" role="status">Loading live interview presence…</p>
+      </div>
+      <button type="button" class="btn btn-outline-secondary btn-sm" aria-label="Refresh live interviews" hidden>Refresh</button>
+    </div>
+    <p class="small mb-0 mt-2">A check-in indicates an open tab, not active typing. Some tabs may not appear.</p>
+    <noscript><p>JavaScript is required to view live interview presence.</p></noscript>
+    <details class="mt-2" hidden>
+      <summary>Session details</summary>
+      <div class="table-responsive mt-2">
+        <table class="table table-sm table-striped mb-0" aria-label="Sessions with recent browser check-ins">
+          <thead>
+            <tr>
+              <th scope="col">Interview</th>
+              <th scope="col">Step</th>
+              <th scope="col">Last saved (UTC)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+  % endif
+
+  <%
+  from html import escape
+
+  starts = get_recent_interview_start_rows()
+  windows = (1, 5, 10, 30, 60, 120)
+  %>
+  <section class="recent-starts border rounded p-3 my-3" aria-labelledby="al-recent-starts-title">
+    <h2 id="al-recent-starts-title" class="h4 mb-1">Recent interview starts</h2>
+    % if starts is None:
+    <p class="mb-0">Recent interview starts are unavailable.</p>
+    % elif not starts:
+    <p class="mb-0">No sessions started in the last 120 minutes.</p>
+    % else:
+    <table class="table table-sm mb-0" aria-labelledby="al-recent-starts-title">
+      <thead>
+        <tr>
+          % for minute in windows:
+          <th scope="col" id="al-starts-${ minute }m" class="text-center">${ minute }m</th>
+          % endfor
+          <th scope="col" id="al-starts-users" class="text-center">Users <small>(120m)</small></th>
+        </tr>
+      </thead>
+      % for index, row in enumerate(starts):
+      <tbody>
+        <tr>
+          <th scope="rowgroup" id="al-starts-interview-${ index }" colspan="${ len(windows) + 1 }" class="heatmap-interview">
+            <a href="${ interview_url_action('set_interview_to_browse', i='docassemble.ALDashboard:list_sessions.yml', reset=True, filename=row['filename']) | h }">${ escape(row['title']).replace('[', '&#91;').replace(']', '&#93;') }</a>
+          </th>
+        </tr>
+        <tr>
+          % for minute in windows:
+          <td headers="al-starts-interview-${ index } al-starts-${ minute }m" class="text-center heat-cell" style="${ row.get(f'style_attr_{minute}', '') }">${ row[f's_{minute}'] }</td>
+          % endfor
+          <td headers="al-starts-interview-${ index } al-starts-users" class="text-center heat-cell" style="${ row.get('style_attr_users', '') }">${ row['users'] }</td>
+        </tr>
+      </tbody>
+      % endfor
+    </table>
+    % endif
+  </section>
+event: interview_activity

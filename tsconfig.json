@@ -18,6 +18,7 @@
     "docassemble/ALDashboard/data/static/pdf_labeler.js",
     "docassemble/ALDashboard/data/static/pdf_accessibility_workshop.js",
     "docassemble/ALDashboard/data/static/interview_linter.js",
+    "docassemble/ALDashboard/data/static/live_presence.js",
     ".github/scripts/labeler_a11y.js"
   ]
 }
